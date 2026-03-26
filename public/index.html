@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>今日热点 - 多平台交叉验证</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            color: #e0e0e0;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        header h1 {
+            font-size: 2.2em;
+            background: linear-gradient(90deg, #f093fb, #f5576c, #fda085);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+
+        header .subtitle {
+            color: #8888aa;
+            font-size: 0.95em;
+        }
+
+        .time-info {
+            text-align: center;
+            color: #7777aa;
+            font-size: 0.85em;
+            margin-bottom: 30px;
+        }
+
+        /* 平台状态 */
+        .platforms {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 35px;
+        }
+
+        .platform-tag {
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 0.82em;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .platform-tag.success { background: rgba(76, 175, 80, 0.15); color: #66bb6a; border: 1px solid rgba(76, 175, 80, 0.3); }
+        .platform-tag.fail { background: rgba(244, 67, 54, 0.1); color: #999; border: 1px solid rgba(244, 67, 54, 0.2); text-decoration: line-through; }
+
+        /* 热点卡片 */
+        .hotlist { display: flex; flex-direction: column; gap: 16px; }
+
+        .hot-card {
+            background: rgba(255, 255, 255, 0.04);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 24px 28px;
+            transition: all 0.3s ease;
+            animation: slideUp 0.5s ease forwards;
+            opacity: 0;
+        }
+
+        .hot-card:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .hot-card:nth-child(1) { animation-delay: 0.1s; }
+        .hot-card:nth-child(2) { animation-delay: 0.2s; }
+        .hot-card:nth-child(3) { animation-delay: 0.3s; }
+        .hot-card:nth-child(4) { animation-delay: 0.4s; }
+        .hot-card:nth-child(5) { animation-delay: 0.5s; }
+
+        .card-header {
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+            margin-bottom: 14px;
+        }
+
+        .rank {
+            flex-shrink: 0;
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2em;
+            font-weight: 700;
+        }
+
+        .hot-card:nth-child(1) .rank { background: linear-gradient(135deg, #f5576c, #ff6b6b); color: white; }
+        .hot-card:nth-child(2) .rank { background: linear-gradient(135deg, #f093fb, #f5576c); color: white; }
+        .hot-card:nth-child(3) .rank { background: linear-gradient(135deg, #fda085, #f093fb); color: white; }
+        .hot-card:nth-child(4) .rank { background: rgba(255,255,255,0.1); color: #aaa; }
+        .hot-card:nth-child(5) .rank { background: rgba(255,255,255,0.1); color: #aaa; }
+
+        .card-title {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: #f0f0f0;
+            line-height: 1.5;
+            flex: 1;
+        }
+
+        .card-meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            margin-top: 4px;
+        }
+
+        .source-badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 10px;
+            font-size: 0.75em;
+            font-weight: 500;
+        }
+
+        .source-badge.微博 { background: rgba(255, 70, 70, 0.15); color: #ff6b6b; }
+        .source-badge.百度 { background: rgba(54, 110, 255, 0.15); color: #5b8cff; }
+        .source-badge.知乎 { background: rgba(6, 109, 255, 0.15); color: #4d9fff; }
+        .source-badge.头条 { background: rgba(255, 59, 48, 0.15); color: #ff6b5a; }
+        .source-badge.B站 { background: rgba(251, 114, 153, 0.15); color: #fb7299; }
+        .source-badge.抖音 { background: rgba(0, 0, 0, 0.2); color: #fe2c55; }
+
+        .platform-count {
+            font-size: 0.78em;
+            color: #8888aa;
+            margin-left: 4px;
+        }
+
+        .variants {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            font-size: 0.82em;
+            color: #777;
+            line-height: 1.6;
+        }
+
+        .variants span { color: #999; }
+
+        /* 加载状态 */
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top-color: #f093fb;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .loading-text {
+            color: #8888aa;
+            font-size: 0.95em;
+        }
+
+        .loading-platforms {
+            margin-top: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .loading-platforms span {
+            padding: 4px 12px;
+            border-radius: 12px;
+            background: rgba(255,255,255,0.05);
+            font-size: 0.8em;
+            color: #666;
+            transition: all 0.5s;
+        }
+
+        .loading-platforms span.done { color: #66bb6a; background: rgba(76, 175, 80, 0.1); }
+
+        /* 错误/空状态 */
+        .error-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #ff6b6b;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #8888aa;
+        }
+
+        /* 刷新按钮 */
+        .refresh-btn {
+            display: block;
+            margin: 30px auto 0;
+            padding: 12px 32px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.05);
+            color: #ccc;
+            border-radius: 25px;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .refresh-btn:hover { background: rgba(255,255,255,0.1); color: #fff; border-color: rgba(255,255,255,0.3); }
+        .refresh-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        /* 底部说明 */
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            color: #555;
+            font-size: 0.8em;
+            line-height: 1.8;
+        }
+
+        @media (max-width: 600px) {
+            .container { padding: 20px 14px; }
+            header h1 { font-size: 1.6em; }
+            .hot-card { padding: 18px 20px; }
+            .card-title { font-size: 1.05em; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>今日热点</h1>
+            <div class="subtitle">多平台交叉验证 · 去伪存真</div>
+        </header>
+
+        <div class="time-info" id="timeInfo"></div>
+
+        <div class="platforms" id="platforms"></div>
+
+        <div id="content">
+            <div class="loading">
+                <div class="spinner"></div>
+                <div class="loading-text">正在从各平台获取热搜数据...</div>
+                <div class="loading-platforms">
+                    <span>微博</span>
+                    <span>百度</span>
+                    <span>知乎</span>
+                    <span>头条</span>
+                    <span>B站</span>
+                    <span>抖音</span>
+                </div>
+            </div>
+        </div>
+
+        <button class="refresh-btn" id="refreshBtn" onclick="loadHotlist()" style="display:none">刷新数据</button>
+
+        <div class="footer">
+            数据来源：微博、百度、知乎、今日头条、B站、抖音<br>
+            通过关键词匹配进行交叉验证，展示多平台共同关注的热点话题
+        </div>
+    </div>
+
+    <script>
+        async function loadHotlist() {
+            const content = document.getElementById('content');
+            const refreshBtn = document.getElementById('refreshBtn');
+            const platforms = document.getElementById('platforms');
+            const timeInfo = document.getElementById('timeInfo');
+
+            refreshBtn.style.display = 'none';
+            refreshBtn.disabled = true;
+            platforms.innerHTML = '';
+            content.innerHTML = `
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <div class="loading-text">正在从各平台获取热搜数据...</div>
+                    <div class="loading-platforms">
+                        <span>微博</span><span>百度</span><span>知乎</span>
+                        <span>头条</span><span>B站</span><span>抖音</span>
+                    </div>
+                </div>`;
+
+            try {
+                const res = await window.fetch('/api/hotlist');
+                const data = await res.json();
+
+                if (!data.success) throw new Error(data.error || '获取失败');
+
+                timeInfo.textContent = '更新时间：' + data.time;
+
+                // 渲染平台状态
+                platforms.innerHTML = data.platforms.map(p =>
+                    `<span class="platform-tag ${p.success ? 'success' : 'fail'}">${p.name}${p.success ? ' ✓' : ' ✗'}</span>`
+                ).join('');
+
+                const successCount = data.platforms.filter(p => p.success).length;
+
+                if (data.hotlist.length === 0) {
+                    if (successCount < 2) {
+                        content.innerHTML = `<div class="empty-state">
+                            <p>成功获取的平台数量不足（${successCount}个），无法进行有效的交叉验证</p>
+                            <p style="margin-top:10px;font-size:0.9em;color:#666">至少需要2个平台的数据才能交叉验证</p>
+                        </div>`;
+                    } else {
+                        content.innerHTML = `<div class="empty-state">
+                            <p>未发现跨平台共同热点</p>
+                            <p style="margin-top:10px;font-size:0.9em;color:#666">各平台当前热点话题差异较大，无交叉重叠</p>
+                        </div>`;
+                    }
+                } else {
+                    content.innerHTML = '<div class="hotlist">' + data.hotlist.map(item => `
+                        <div class="hot-card">
+                            <div class="card-header">
+                                <div class="rank">${item.rank}</div>
+                                <div>
+                                    <div class="card-title">${escapeHtml(item.title)}</div>
+                                    <div class="card-meta">
+                                        ${item.platforms.map(p => `<span class="source-badge ${p}">${p}</span>`).join('')}
+                                        <span class="platform-count">${item.platformCount} 个平台同时关注</span>
+                                    </div>
+                                </div>
+                            </div>
+                            ${item.variants.length > 1 ? `
+                                <div class="variants">
+                                    各平台表述：${item.variants.map(v => `<span>${escapeHtml(v)}</span>`).join(' · ')}
+                                </div>
+                            ` : ''}
+                        </div>
+                    `).join('') + '</div>';
+                }
+
+                refreshBtn.style.display = 'block';
+                refreshBtn.disabled = false;
+            } catch (e) {
+                content.innerHTML = `<div class="error-state">
+                    <p>获取热点数据失败</p>
+                    <p style="margin-top:8px;font-size:0.9em;color:#999">${escapeHtml(e.message)}</p>
+                </div>`;
+                refreshBtn.style.display = 'block';
+                refreshBtn.disabled = false;
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        loadHotlist();
+    </script>
+</body>
+</html>
