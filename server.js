@@ -196,7 +196,7 @@ http.createServer(async (req, res) => {
     }
 
     // 静态文件
-    const filePath = path.join(__dirname, req.url === '/' ? 'index.html' : req.url);
+    const filePath = path.join(__dirname, 'public', req.url === '/' ? 'index.html' : req.url);
     const ext = path.extname(filePath);
     fs.readFile(filePath, (err, data) => {
         if (err) { res.writeHead(404); res.end('Not found'); return; }
