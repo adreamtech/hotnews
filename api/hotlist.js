@@ -79,11 +79,17 @@ async function getDouyin() {
     } catch (e) { console.error('抖音获取失败:', e.message); return []; }
 }
 
+// 过滤非新闻热点（固定节目、常驻词条等）
+const BLACKLIST = ['新闻联播', '天气预报', '焦点访谈', '朝闻天下', '新闻直播间', '今日说法', '正在直播', '晚间新闻'];
+function isBlacklisted(title) {
+    return BLACKLIST.some(kw => title.includes(kw));
+}
+
 function crossValidate(platformResults) {
     const allTopics = [];
     for (const results of platformResults) {
         for (const item of results) {
-            if (item.title) allTopics.push(item);
+            if (item.title && !isBlacklisted(item.title)) allTopics.push(item);
         }
     }
 
