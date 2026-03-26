@@ -43,7 +43,7 @@ async function getZhihu() {
         const raw = await fetch('https://api.zhihu.com/topstory/hot-lists/total?limit=30');
         const data = JSON.parse(raw);
         return (data.data || []).slice(0, 30).map(item => ({
-            title: item.target?.title || '', hot: item.detail_text ? parseInt(item.detail_text) : 0, platform: '知乎'
+            title: item.target?.title || '', hot: item.detail_text ? parseInt(item.detail_text) : 0, platform: '知乎', desc: (item.target?.excerpt || '').substring(0, 200)
         }));
     } catch (e) { console.error('知乎获取失败:', e.message); return []; }
 }
@@ -114,14 +114,18 @@ function crossValidate(platformResults) {
         return b.totalHot - a.totalHot;
     });
 
-    return groups.slice(0, 5).map((g, i) => ({
-        rank: i + 1,
-        title: g.titles[0],
-        platforms: Array.from(g.platforms),
-        platformCount: g.platforms.size,
-        totalHot: g.totalHot,
-        variants: g.titles
-    }));
+    return groups.slice(0, 5).map((g, i) => {
+        const desc = g.items.map(it => it.desc).find(d => d && d.length > 10) || '';
+        return {
+            rank: i + 1,
+            title: g.titles[0],
+            platforms: Array.from(g.platforms),
+            platformCount: g.platforms.size,
+            totalHot: g.totalHot,
+            variants: g.titles,
+            desc
+        };
+    });
 }
 
 function isSimilar(a, b) {

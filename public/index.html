@@ -170,6 +170,16 @@
             margin-left: 4px;
         }
 
+        .card-desc {
+            margin-top: 12px;
+            padding: 12px 14px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 10px;
+            font-size: 0.88em;
+            color: #999;
+            line-height: 1.7;
+        }
+
         .variants {
             margin-top: 10px;
             padding-top: 10px;
@@ -367,6 +377,7 @@
                                     </div>
                                 </div>
                             </div>
+                            ${item.desc ? `<div class="card-desc">${escapeHtml(item.desc)}</div>` : ''}
                             ${item.variants.length > 1 ? `
                                 <div class="variants">
                                     各平台表述：${item.variants.map(v => `<span>${escapeHtml(v)}</span>`).join(' · ')}
