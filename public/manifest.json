@@ -1,0 +1,32 @@
+{
+  "name": "今日热点",
+  "short_name": "热点",
+  "description": "多平台交叉验证热搜聚合，去伪存真",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f0c29",
+  "theme_color": "#302b63",
+  "orientation": "portrait-primary",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "/icons/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "查看热点",
+      "url": "/",
+      "description": "查看今日多平台热点"
+    }
+  ]
+}
