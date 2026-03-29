@@ -4,8 +4,15 @@ const http = require('http');
 function fetch(url, extraHeaders = {}) {
     return new Promise((resolve, reject) => {
         const mod = url.startsWith('https') ? https : http;
-        const headers = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36', ...extraHeaders };
-        const req = mod.get(url, { headers, timeout: 8000 }, (res) => {
+        const headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            'Accept': 'application/json, text/plain, */*',
+            'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+            'Accept-Encoding': 'identity',
+            'Cache-Control': 'no-cache',
+            ...extraHeaders
+        };
+        const req = mod.get(url, { headers, timeout: 10000 }, (res) => {
             if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
                 return fetch(res.headers.location, extraHeaders).then(resolve, reject);
             }
@@ -18,9 +25,19 @@ function fetch(url, extraHeaders = {}) {
     });
 }
 
+async function fetchWithRetry(url, extraHeaders = {}, retries = 1) {
+    for (let i = 0; i <= retries; i++) {
+        try {
+            return await fetch(url, extraHeaders);
+        } catch (e) {
+            if (i === retries) throw e;
+        }
+    }
+}
+
 async function getWeibo() {
     try {
-        const raw = await fetch('https://weibo.com/ajax/side/hotSearch', { Referer: 'https://weibo.com/' });
+        const raw = await fetchWithRetry('https://weibo.com/ajax/side/hotSearch', { Referer: 'https://weibo.com/' });
         const data = JSON.parse(raw);
         return (data.data?.realtime || []).slice(0, 30).map(item => ({
             title: item.note || item.word, hot: item.num || 0, platform: '微博'
@@ -30,7 +47,7 @@ async function getWeibo() {
 
 async function getBaidu() {
     try {
-        const raw = await fetch('https://top.baidu.com/api/board?platform=wise&tab=realtime');
+        const raw = await fetchWithRetry('https://top.baidu.com/api/board?platform=wise&tab=realtime');
         const data = JSON.parse(raw);
         return (data.data?.cards?.[0]?.content || []).slice(0, 30).map(item => ({
             title: item.word || item.query, hot: parseInt(item.hotScore) || 0, platform: '百度'
@@ -40,7 +57,7 @@ async function getBaidu() {
 
 async function getZhihu() {
     try {
-        const raw = await fetch('https://api.zhihu.com/topstory/hot-lists/total?limit=30');
+        const raw = await fetchWithRetry('https://api.zhihu.com/topstory/hot-lists/total?limit=30');
         const data = JSON.parse(raw);
         return (data.data || []).slice(0, 30).map(item => ({
             title: item.target?.title || '', hot: item.detail_text ? parseInt(item.detail_text) : 0, platform: '知乎', desc: (item.target?.excerpt || '').substring(0, 200)
@@ -50,7 +67,7 @@ async function getZhihu() {
 
 async function getToutiao() {
     try {
-        const raw = await fetch('https://www.toutiao.com/hot-event/hot-board/?origin=toutiao_pc');
+        const raw = await fetchWithRetry('https://www.toutiao.com/hot-event/hot-board/?origin=toutiao_pc');
         const data = JSON.parse(raw);
         return (data.data || []).slice(0, 30).map(item => ({
             title: item.Title || '', hot: parseInt(item.HotValue) || 0, platform: '头条'
@@ -60,7 +77,7 @@ async function getToutiao() {
 
 async function getBilibili() {
     try {
-        const raw = await fetch('https://api.bilibili.com/x/web-interface/search/square?limit=30');
+        const raw = await fetchWithRetry('https://api.bilibili.com/x/web-interface/search/square?limit=30');
         const data = JSON.parse(raw);
         const list = data.data?.trending?.list || [];
         return list.slice(0, 30).map(item => ({
@@ -71,7 +88,7 @@ async function getBilibili() {
 
 async function getDouyin() {
     try {
-        const raw = await fetch('https://www.douyin.com/aweme/v1/web/hot/search/list/?device_platform=webapp&aid=6383&channel=channel_pc_web&detail_list=1', { Referer: 'https://www.douyin.com/' });
+        const raw = await fetchWithRetry('https://www.douyin.com/aweme/v1/web/hot/search/list/?device_platform=webapp&aid=6383&channel=channel_pc_web&detail_list=1', { Referer: 'https://www.douyin.com/' });
         const data = JSON.parse(raw);
         return (data.data?.word_list || []).slice(0, 30).map(item => ({
             title: item.word || '', hot: parseInt(item.hot_value) || 0, platform: '抖音'
@@ -174,11 +191,43 @@ module.exports = async function handler(req, res) {
 
         const hotlist = crossValidate(platformResults);
 
+        // 当交叉验证结果不足时，回退展示单平台热点
+        let fallback = [];
+        if (hotlist.length < 3) {
+            const allTopics = [];
+            for (const items of platformResults) {
+                for (const item of items) {
+                    if (item.title && !isBlacklisted(item.title)) {
+                        allTopics.push(item);
+                    }
+                }
+            }
+            allTopics.sort((a, b) => (b.hot || 0) - (a.hot || 0));
+            const existingTitles = new Set(hotlist.map(h => h.title));
+            let rank = hotlist.length + 1;
+            for (const item of allTopics) {
+                if (existingTitles.has(item.title)) continue;
+                fallback.push({
+                    rank: rank++,
+                    title: item.title,
+                    platforms: [item.platform],
+                    platformCount: 1,
+                    totalHot: item.hot || 0,
+                    variants: [item.title],
+                    desc: item.desc || '',
+                    isFallback: true
+                });
+                existingTitles.add(item.title);
+                if (fallback.length >= 10 - hotlist.length) break;
+            }
+        }
+
         res.status(200).json({
             success: true,
             time: new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }),
             platforms: platformStatus,
-            hotlist
+            hotlist,
+            fallback
         });
     } catch (e) {
         res.status(500).json({ success: false, error: e.message });

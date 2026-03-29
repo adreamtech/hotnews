@@ -133,6 +133,9 @@
         .hot-card:nth-child(4) .rank { background: rgba(255,255,255,0.1); color: #aaa; }
         .hot-card:nth-child(5) .rank { background: rgba(255,255,255,0.1); color: #aaa; }
 
+        .fallback-card { opacity: 0.85; }
+        .fallback-card .rank { background: rgba(255,255,255,0.06); color: #888; }
+
         .card-title {
             font-size: 1.2em;
             font-weight: 600;
@@ -318,6 +321,29 @@
     </div>
 
     <script>
+        function renderCards(items, isFallback) {
+            return items.map(item => `
+                <div class="hot-card${isFallback ? ' fallback-card' : ''}">
+                    <div class="card-header">
+                        <div class="rank">${item.rank}</div>
+                        <div>
+                            <div class="card-title">${escapeHtml(item.title)}</div>
+                            <div class="card-meta">
+                                ${item.platforms.map(p => `<span class="source-badge ${p}">${p}</span>`).join('')}
+                                <span class="platform-count">${item.platformCount > 1 ? item.platformCount + ' 个平台同时关注' : '单平台热搜'}</span>
+                            </div>
+                        </div>
+                    </div>
+                    ${item.desc ? `<div class="card-desc">${escapeHtml(item.desc)}</div>` : ''}
+                    ${item.variants && item.variants.length > 1 ? `
+                        <div class="variants">
+                            各平台表述：${item.variants.map(v => `<span>${escapeHtml(v)}</span>`).join(' · ')}
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+
         async function loadHotlist() {
             const content = document.getElementById('content');
             const refreshBtn = document.getElementById('refreshBtn');
@@ -352,8 +378,15 @@
 
                 const successCount = data.platforms.filter(p => p.success).length;
 
-                if (data.hotlist.length === 0) {
-                    if (successCount < 2) {
+                const allItems = [...(data.hotlist || []), ...(data.fallback || [])];
+
+                if (allItems.length === 0) {
+                    if (successCount === 0) {
+                        content.innerHTML = `<div class="empty-state">
+                            <p>所有平台数据获取失败</p>
+                            <p style="margin-top:10px;font-size:0.9em;color:#666">可能因为服务器所在地区无法访问中国平台API，请稍后重试</p>
+                        </div>`;
+                    } else if (successCount < 2) {
                         content.innerHTML = `<div class="empty-state">
                             <p>成功获取的平台数量不足（${successCount}个），无法进行有效的交叉验证</p>
                             <p style="margin-top:10px;font-size:0.9em;color:#666">至少需要2个平台的数据才能交叉验证</p>
@@ -365,26 +398,17 @@
                         </div>`;
                     }
                 } else {
-                    content.innerHTML = '<div class="hotlist">' + data.hotlist.map(item => `
-                        <div class="hot-card">
-                            <div class="card-header">
-                                <div class="rank">${item.rank}</div>
-                                <div>
-                                    <div class="card-title">${escapeHtml(item.title)}</div>
-                                    <div class="card-meta">
-                                        ${item.platforms.map(p => `<span class="source-badge ${p}">${p}</span>`).join('')}
-                                        <span class="platform-count">${item.platformCount} 个平台同时关注</span>
-                                    </div>
-                                </div>
-                            </div>
-                            ${item.desc ? `<div class="card-desc">${escapeHtml(item.desc)}</div>` : ''}
-                            ${item.variants.length > 1 ? `
-                                <div class="variants">
-                                    各平台表述：${item.variants.map(v => `<span>${escapeHtml(v)}</span>`).join(' · ')}
-                                </div>
-                            ` : ''}
-                        </div>
-                    `).join('') + '</div>';
+                    let html = '';
+                    if (data.hotlist.length > 0) {
+                        html += '<div class="hotlist">' + renderCards(data.hotlist, false) + '</div>';
+                    }
+                    if (data.fallback && data.fallback.length > 0) {
+                        html += `<div style="text-align:center;margin:28px 0 16px;color:#666;font-size:0.85em;">
+                            ${data.hotlist.length > 0 ? '── 以下为单平台热点 ──' : '── 跨平台交叉验证结果不足，展示各平台热搜 ──'}
+                        </div>`;
+                        html += '<div class="hotlist">' + renderCards(data.fallback, true) + '</div>';
+                    }
+                    content.innerHTML = html;
                 }
 
                 refreshBtn.style.display = 'block';
